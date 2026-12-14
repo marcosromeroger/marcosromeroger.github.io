@@ -65,6 +65,7 @@ nav a.on,nav a:hover{color:var(--ink)}
 .credit dt{color:var(--mute);text-transform:uppercase;font-size:10.5px;letter-spacing:.04em;margin-top:9px}
 .credit dt:first-child{margin-top:0}
 .credit dd a{text-underline-offset:3px}
+.arw{width:.72em;height:.72em;margin-left:.28em;vertical-align:baseline;display:inline-block}
 .cover{width:150px;display:block;margin-top:12px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
 .strip{display:flex;gap:9px;overflow-x:auto;margin-top:18px;padding-bottom:8px;scrollbar-width:thin}
 .strip figure{flex:none;position:relative}
@@ -158,7 +159,8 @@ html[lang=es] [data-l=es],html[lang=en] [data-l=en]{display:revert}
 <div id="lens"></div>
 
 <script>
-const lnk=(t,u)=>`<a href="${u}" target="_blank" rel="noopener">${t} ↗</a>`;
+const ARW='<svg class="arw" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 7.5 7.5 2.5M3.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
+const lnk=(t,u)=>`<a href="${u}" target="_blank" rel="noopener">${t}${ARW}</a>`;
 const YY=lnk("YYPLUSPLUS","https://www.instagram.com/yyplusplus/");
 const PP=lnk("Pedro Pitarch","https://www.pedropitarch.com/home/");
 const TK=lnk("TAKK","https://takksarchive.cargo.site/");
@@ -240,7 +242,7 @@ const SECTIONS=[
   au2:{es:"Marcos Romero Gerechter",en:"Marcos Romero Gerechter"},role:{es:"Autor",en:"Author"}},
  {s:"sustrato",t:"Espacio sustrato arquitectónico · TFG",y:"2021",au:"ETSAM",ty:{es:"Trabajo académico",en:"Academic work"},st:{es:"Publicado online",en:"Published online"},
   peek:"vid/sustrato-peek.mp4",
-  m:[...I("sustrato",1,1),...VS("sustrato",1,9),...I("sustrato",2,19),...VS("sustrato",0,0)],
+  m:[...I("sustrato",1,1),...VS("sustrato",1,1),...VS("sustrato",6,6),...VS("sustrato",3,5),...VS("sustrato",2,2),...VS("sustrato",7,9),...I("sustrato",2,19),...VS("sustrato",0,0)],
   tx:{es:["Un mapeo de varios edificios contemporáneos a partir de sus referencias: qué toma cada uno de los elementos que ya existen en el mundo para llegar a su forma. Cada edificio se entiende como una pieza conectada a otras dentro de una red compleja y diversa.","El trabajo propone un sistema de clasificación de la arquitectura actual con criterios cerrados y claros, centrado en las referencias del diseño más que en el edificio como producto terminado."],
       en:["A mapping of several contemporary buildings through their references: what each one takes from elements already existing in the world to reach its form. Each building is understood as a piece connected to others within a complex and diverse network.","The work proposes a classification system for current architecture based on closed, clear criteria, focusing on design references rather than on the building as a finished product."]},
   au2:{es:"Marcos Romero Gerechter",en:"Marcos Romero Gerechter"},role:{es:"Autor",en:"Author"},ln:[["tumblr","https://tfgespsustratoarquitectonico.tumblr.com/"]]},
@@ -349,7 +351,7 @@ function stopShow(el){clearInterval(shows.get(el));shows.delete(el)}
 
 function setOpen(it,open){
   it.classList.toggle("open",open);
-  const st=it.querySelector(".strip");if(st){st.scrollLeft=0;st._v=0;st._f=0;st._manual=0}
+  const st=it.querySelector(".strip");if(st){st.scrollLeft=0;st._v=0;st._f=0;st._manual=0;st._set=0}
   it.querySelectorAll("video").forEach(v=>{if(open){if(v.dataset.src){v.poster=v.dataset.poster;v.src=v.dataset.src;v.removeAttribute("data-src")}v.currentTime=0;v.play().catch(()=>{})}else v.pause()});
   it.querySelectorAll(".show").forEach(el=>open?startShow(el):stopShow(el));
   if(open)it.querySelectorAll("img[data-src]").forEach(im=>{im.src=im.dataset.src;im.removeAttribute("data-src")});
@@ -395,35 +397,46 @@ W.addEventListener("mouseout",e=>{if(e.target.closest(".row")&&!e.relatedTarget?
 
 /* motion: strip edge-scroll, page edge-scroll, idle autoplay */
 let hov=null,inWin=false,lastAct=Date.now(),lastMove=0,lastClick=0,lastWheel=0,pageV=0,idleDir=1;
-const MANUAL=2500; // ms of pause after a manual (trackpad/wheel) scroll
+const MANUAL=1200; // ms of pause after a manual horizontal scroll of a strip
+const VMAX=19;    // max edge-scroll speed (px/frame)
 const smooth=t=>t*t*(3-2*t);
 addEventListener("mousedown",()=>{lastClick=Date.now()});
 addEventListener("mousemove",e=>{mx=e.clientX;my=e.clientY;inWin=true;lastAct=lastMove=Date.now();hov=e.target.closest&&e.target.closest(".strip");placePeek();lensMove(e)});
 document.addEventListener("mouseleave",()=>{inWin=false;hov=null});
 ["keydown","touchstart","mousedown"].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true}));
 // manual scroll (two-finger trackpad, wheel, touch): hand control back to the user
-function manual(e){const now=Date.now();lastAct=lastWheel=now;pageV=0;
+// only a horizontal gesture over a strip pauses that strip; vertical page scrolls just pause briefly
+function manual(e){const now=Date.now();lastAct=now;pageV=0;
   const st=e.target.closest&&e.target.closest(".strip");
-  document.querySelectorAll(".strip").forEach(s=>{s._v=0;s._f=s.scrollLeft});
-  if(st)st._manual=now}
+  const horiz=e.type==="touchmove"||Math.abs(e.deltaX||0)>Math.abs(e.deltaY||0);
+  if(st&&horiz){st._manual=now;st._v=0;st._f=st.scrollLeft}else lastWheel=now}
 addEventListener("wheel",manual,{passive:true});
 addEventListener("touchmove",manual,{passive:true});
-document.addEventListener("scroll",e=>{const st=e.target;if(st&&st.classList&&st.classList.contains("strip")&&!st._auto){st._manual=Date.now();st._v=0;st._f=st.scrollLeft}},true);
+// a scroll we did not cause ourselves (scrollbar drag, keyboard...) also counts as manual
+document.addEventListener("scroll",e=>{const st=e.target;if(st&&st.classList&&st.classList.contains("strip")&&st._set!=null&&Math.abs(st.scrollLeft-st._set)>2){st._manual=Date.now();st._v=0;st._f=st.scrollLeft;st._set=null}},true);
 (function tick(){
   // horizontal edge scroll for the hovered strip, with eased acceleration
+  // what is under the cursor right now (the page or the strip may have moved without a mousemove)
+  if(inWin&&mx|my){const el=document.elementFromPoint(mx,my);hov=el&&el.closest?el.closest(".strip"):null}
   document.querySelectorAll(".item.open .strip").forEach(st=>{
-    let target=0;const idle=Date.now()-lastAct>10000;
-    if(st._manual&&st!==hov&&Date.now()-st._manual>MANUAL)st._manual=0; // re-enable once the cursor leaves the strip
-    if(st._manual||Date.now()-lastWheel<MANUAL){st._v=0;st._f=st.scrollLeft;return}
+    let target=0;const now=Date.now(),idle=now-lastAct>10000;
+    if(st._manual&&now-st._manual>MANUAL)st._manual=0;
+    if(st._manual||now-lastWheel<350){st._v=0;st._f=st.scrollLeft;return}
     if(st===hov&&!idle){const r=st.getBoundingClientRect(),zone=r.width*.4;
       if(mx>r.right-zone)target=Math.pow(Math.min(1,(mx-(r.right-zone))/zone),3);
       else if(mx<r.left+zone)target=-Math.pow(Math.min(1,(r.left+zone-mx)/zone),3);
-      target*=14}
+      target*=VMAX}
     else if(idle){ // idle: slow continuous drift
       const max=st.scrollWidth-st.clientWidth;
       if(max>0){if(st.scrollLeft>=max-1)idleDir=-1;else if(st.scrollLeft<=0)idleDir=1;target=.45*idleDir}}
-    st._v=(st._v||0)+(target-(st._v||0))*.045;
-    if(Math.abs(st._v)>.02){st._f=(st._f||st.scrollLeft)+st._v;st._auto=true;st.scrollLeft=st._f;requestAnimationFrame(()=>st._auto=false)}else st._f=st.scrollLeft;
+    st._v=(st._v||0)+(target-(st._v||0))*.06;
+    const max=Math.max(0,st.scrollWidth-st.clientWidth);
+    if(st._f==null||Math.abs(st._f-st.scrollLeft)>2)st._f=st.scrollLeft; // resync if something else moved it
+    if(Math.abs(st._v)>.02){
+      st._f=Math.min(max,Math.max(0,st._f+st._v)); // clamp: no hidden overshoot at the ends
+      if((st._f<=0&&st._v<0)||(st._f>=max&&st._v>0))st._v=0;
+      st.scrollLeft=st._f;st._set=st.scrollLeft}
+    else st._f=st.scrollLeft;
   });
   // gentle page scroll when the cursor rests near the bottom (or top) edge
   let pt=0;
